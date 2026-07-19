@@ -1,0 +1,34 @@
+# Build artifacts
+**/bin/
+**/obj/
+tools/**/bin/
+tools/**/obj/
+
+# Decode / staging scratch (never committed)
+work/
+decode-out/
+staging/
+staging-full/
+
+# Cooked game/mod binary assets — game-derived IP; NOT redistributed as loose files here.
+# We track the human-readable analysis (JSON dumps live in work/, which is ignored) and notes.
+*.pak
+*.ucas
+*.utoc
+*.sig
+*.uasset
+*.uexp
+*.ubulk
+*.usmap
+scriptobjects.bin
+
+# Third-party binaries
+*.dll
+
+# Archives & vendored tools (not tracked)
+*.7z
+tools/retoc/
+
+# EXCEPTION: the built mod under dist/ IS tracked — it ships the packaged variants.
+# This deliberately overrides the cooked-asset globs above.
+!dist/**
