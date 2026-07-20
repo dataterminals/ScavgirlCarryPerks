@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="rgb(27, 37, 56)"/>
+  <rect x="50" y="50" width="924" height="924"
+        fill="none" stroke="rgb(200, 154, 71)" stroke-width="5"/>
+  <text x="512" y="469" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="304" fill="rgb(236, 230, 216)" text-anchor="middle">TFW</text>
+  <text x="512" y="784" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="304" fill="rgb(236, 230, 216)" text-anchor="middle">SCP</text>
+</svg>
