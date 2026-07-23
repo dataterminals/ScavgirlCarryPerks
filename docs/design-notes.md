@@ -11,33 +11,53 @@
 
 Each node's `SkillEffects` is a global `GE_Skill_Global_RIG_*_AllowUse` and its `SkillTag` is a
 global `PlayerSkill.Global.Rig.*` tag. All tags are **global**, so the character namespace in a
-node's *name* is cosmetic — a node bought from any tree grants the same global rig unlock.
+node's *name* is cosmetic — a node bought from any tree grants the same global rig unlock. Shaman's
+`PackMule v1..v4` = "Carry Capacity", effect `GE_Skill_BagMan_PackMule_v*` (+5% weight & volume each),
+a character-agnostic owner buff, chaining v1→v2→v3→v4.
 
-## Why the old mod duplicated "Equipment Runner"
+## How the skill tree lays out (the decisive fact)
 
-`SD_Skill_OldMan_RIG01_AllowUse` is literally named **"Equipment Runner Rig"** with tag
-`PlayerSkill.Global.Rig.EquipmentRunner.AllowUse` — identical to ScavGirl's native **RIG03**. OldMan
-RIG02 likewise mirrors ScavGirl RIG04's tag. All Weapons Unlockable grafted OldMan's chain at
-**RIG01**, so ScavGirl received a second Equipment Runner / Gunrunner before reaching Pack Mule —
-the duplicate a tester reported.
+`FWSkillDefinition` nodes carry **no coordinate fields** (`SkillName`, `SkillDescription`,
+`SkillTexture`, `ChildSkills`, `ValueOfXP`, `SkillEffects`, `SkillTag` — that's all). The tree UI
+**auto-lays-out by walking `ChildSkills` from the ROOT**: column = depth from ROOT, row = branch.
 
-## The clean graft
+## Two grafts were tried. Only the ROOT graft works in-game.
 
-Skip OldMan RIG01/RIG02. Give ScavGirl's dead-end **RIG04** a `ChildSkills` pointing at
-**OldMan RIG03 (Pack Mule)**, which already chains to **OldMan RIG04 (Heavy Container)**:
+### ✗ Deep graft (RIG04) — Session 1, FAILED the in-game test
+Give ScavGirl's dead-end `RIG04` a `ChildSkills` pointing at OldMan's Pack Mule. Intent: chain the
+hauler rigs onto the *end* of her native line, gated behind it, and coexist with All Weapons
+Unlockable (which overrides the ROOT, a different package). It passed `retoc verify` and full-mount
+decode — but **in-game it renders only one hop**: Pack Mule appears (column 5) but its child Heavy
+Container does **not**, and further grafts onto Pack Mule/Heavy Container render nothing. `retoc`
+repackages a single overridden asset without re-expanding the ROOT's cooked dependency bundle, so a
+borrowed chain is pulled in only as far as it is *directly* referenced from ScavGirl's tree — one hop.
+Worse, `RIG04`'s 2nd child (Carry Capacity v1) overflowed onto **Stamina v5**'s cell and rendered
+*under* it — the "can't find Carry Capacity" the Nexus comments reported.
+
+### ✓ ROOT graft — Session 2, CONFIRMED in-game
+Append the carry chain heads directly to `SD_Skill_EarlyAccess_ScavGirl_ROOT`:
 
 ```
-… → Equipment Gunrunner (ScavGirl RIG04)
-        → Pack Mule (OldMan RIG03) → Heavy Container Gunrunner (OldMan RIG04)   [Balanced]
-        → Carry Capacity v1 → v2 → v3 → v4 (Shaman PackMule line)               [Unbalanced adds this]
+ROOT ├─ …native branches…
+     ├─ Pack Mule Rig (OldMan_RIG03) → Heavy Container Gunrunner (OldMan_RIG04)        [Balanced]
+     └─ Carry Capacity v1 → v2 → v3 → v4 (Shaman PackMule line)                        [Unbalanced adds this]
 ```
 
-- **Balanced**: `ChildSkills = [OldMan_RIG03]`
-- **Unbalanced**: `ChildSkills = [OldMan_RIG03, Shaman_PackMule_v1]`
-  (Shaman's "Carry Capacity" line: `GE_Skill_BagMan_PackMule_v*`, +5% weight & volume per tier.)
+- **Balanced**: `ROOT.ChildSkills += [OldMan_RIG03]`
+- **Unbalanced**: `ROOT.ChildSkills += [OldMan_RIG03, Shaman_PackMule_v1]`
+- **Combined** (for AWU users): the same appended onto AllWeaponsUnlockableFix's **clean 11-child**
+  ScavGirl root (native + 4 weapon grafts) → 12 / 13 children.
 
-Overriding **RIG04** (not the skill-tree ROOT) is what lets this coexist with All Weapons Unlockable,
-which overrides the ROOT — different packages, no collision.
+From the ROOT the walker renders each head **and its full native chain** (Pack Mule→Heavy Container;
+Carry Capacity v1→v4). The graft only *references* OldMan/Shaman nodes — it does not override them, so
+their trees are untouched — and it skips OldMan RIG01/RIG02, so there is **no duplicate Equipment
+Runner**.
+
+**Trade-offs** (inherent to grafting at the ROOT with a pak): the carry lines are their own branches,
+not chained after her native rigs; they are root-level (directly buyable, XP-cost only, ungated); and
+a ROOT override **conflicts** with All Weapons Unlockable — hence the Combined variant. A UE4SS-Lua
+runtime variant could restore chained-and-gated placement by editing the live tree (bypassing the
+one-hop pak limit); under research.
 
 ## How `ChildSkills` cross-package references are laid out
 
@@ -45,30 +65,25 @@ A reference to skill *X* in package *P* needs two synthesised imports (mirrors t
 RIG03→RIG04 reference exactly):
 
 ```
-Package import:  /Script/CoreUObject.Package            outer=<null>   obj = P (the /Game/... path)
-Object  import:  /Script/FWPlayerSkills.FWSkillDefinition outer=<pkg>  obj = X (the skill name)
+Package import:  /Script/CoreUObject.Package             outer=<null>   obj = P (the /Game/... path)
+Object  import:  /Script/FWPlayerSkills.FWSkillDefinition outer=<pkg>   obj = X (the skill name)
 ```
 
 `tools/skillpatch add` builds these — reusing the `FWSkillDefinition` class name and the
 `/Script/FWPlayerSkills` module name from the target asset's own class import — then appends an
-`ObjectProperty` (value = the object import) to `ChildSkills`, creating the array at its schema slot
-(before `ValueOfXP`) if the node had none.
+`ObjectProperty` to `ChildSkills`.
 
-## Verification (no game launch)
+## Verification
 
-- `retoc verify` on both containers → **verified**.
-- Decoded the **shipped** paks in full game mounts (`fwextract`, 0 deserialize failures):
-  - Balanced RIG04 → `ChildSkills = [SD_Skill_OldMan_RIG03_AllowUse]` (override won over base's
-    empty node; Pack Mule → Heavy Container resolve).
-  - Unbalanced RIG04 → `ChildSkills = [SD_Skill_OldMan_RIG03_AllowUse, SD_Skill_Shaman_PackMule_v1]`.
-  - **Coexistence** (base + Balanced + All Weapons Unlockable in one mount): ScavGirl ROOT = AWU's
-    version (7 native + 4 weapon grafts, **0** carry grafts) while RIG04 = ours → they compose.
+- `retoc verify` on all four containers → **verified**.
+- Full-mount decode-assert of each shipped pak (`retoc to-legacy`, 0 fails, 0 `UnknownPackage`):
+  Balanced ROOT = 8 children, Unbalanced = 9, Combined-Balanced = 12, Combined-Unbalanced = 13.
+- **In-game (2026-07-23, MO2, live 24097213):** Unbalanced renders Pack Mule→Heavy Container **and**
+  Carry Capacity v1→v4 as their own rows, no collision, no duplicate. Combined-Unbalanced renders the
+  weapon trainings **plus** both carry lines on one tree while winning the ScavGirl-root conflict.
 
 ## Caveats
 
-- Static verification ≠ in-game proof. Needs a smoke test: both variants show the new rigs after
-  "Equipment Gunrunner Rig"; Unbalanced also shows the Carry Capacity line; no duplicate node.
-- The XP costs are the rigs' native values (Pack Mule 14000, Heavy Container 22500), gated after
-  ScavGirl's full native rig line.
-- A patch that reworks ScavGirl's / OldMan's / Shaman's skill lines warrants a rebuild
-  (`tools/build_variants.sh`).
+- `retoc verify` passing is **not** in-game proof — Session 1's deep graft verified clean yet didn't
+  work. Always smoke-test skill-tree changes in-game.
+- A game patch reworking ScavGirl's / OldMan's / Shaman's lines warrants a rebuild.

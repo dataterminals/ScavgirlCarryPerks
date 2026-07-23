@@ -63,3 +63,56 @@ Decoded the **shipped** paks in full game mounts (0 deserialize failures):
 - [ ] **In-game smoke test** (both variants: rigs appear after Equipment Gunrunner; Unbalanced also
       shows the Carry Capacity line; no duplicate Equipment Runner; still coexists with AWU).
 - [ ] (optional) Nexus upload — our own mod, so no third-party permission gate.
+
+## 2026-07-23 — Session 2: in-game smoke test → deep graft fails → pivot to ROOT graft
+
+**The smoke test came back (in-game, live 24097213, via MO2) and it overturned the Session-1 design.**
+Field reports (Nexus comments) said the shipped mod's carry perks didn't appear. Ran a controlled
+A/B in MO2 to find out why.
+
+### Finding 1 — the deep RIG04 graft renders only ONE hop
+Built two diagnostic paks, identical carry content (Pack Mule + Carry Capacity), differing only in
+attach point: **DEEP** (on ScavGirl `RIG04`, the shipped approach) vs **ROOT** (on
+`SD_Skill_EarlyAccess_ScavGirl_ROOT`).
+- **DEEP**: Pack Mule *does* render at column 5, chained after Equipment Gunrunner — so the Session-1
+  claim wasn't "nothing renders." BUT its descendants do **not**: grafting further children onto
+  Pack Mule / Heavy Container (UNBFIX-A/B) rendered nothing new. A cross-character graft reached via
+  a deep override pulls in only the directly-referenced node — the cooked dependency bundle (retoc
+  repackages, it doesn't re-expand bundles) reaches **one hop**, no further.
+- Worse, **Carry Capacity v1** (RIG04's 2nd child) overflowed onto **Stamina v5**'s grid cell and
+  rendered *underneath* it — hover only picked up Stamina v5. That is exactly the "can't find Carry
+  Capacity" / "Stamina Lv5 covers the Weight skill" field reports. Not a
+  non-render — an **occluded** render.
+
+### Finding 2 — a ROOT graft renders the FULL chains (the fix)
+**ROOT** graft → confirmed in-game: `Pack Mule → Heavy Container Gunrunner` **and** `Carry Capacity
+v1 → v2 → v3 → v4` render in full as their own rows, no collision, **no duplicate Equipment Runner**.
+Matches the AWU Session-2 tester's observation that root grafts render whole chains. So: **graft at
+the ROOT, not deep.** The graft only *references* OldMan/Shaman nodes (doesn't override them) → their
+trees stay untouched.
+
+Trade-offs accepted vs the original goal: carry lines are their **own branches** (not chained after
+her native rigs) and become **root-level** (directly buyable, still XP-cost, not gated behind the
+native rig line). And a ROOT override **conflicts** with All Weapons Unlockable (also a ROOT
+override) — so the Session-1 "coexists with AWU" claim is **retracted**.
+
+### Built & confirmed (in-game) — 4 variants
+- `tools/build_root.sh` → **Standalone Balanced** (ROOT+`[OldMan_RIG03]`, 8 children) / **Unbalanced**
+  (+`Shaman_PackMule_v1`, 9). Unbalanced confirmed rendering in-game.
+- `tools/build_combined.sh` → **Combined Balanced/Unbalanced**: based on AWU-Fix's **clean 11-child**
+  dist root (native + 4 weapon grafts) + our carry grafts (12 / 13 children). For players running
+  **both** mods; load **above** AllWeaponsUnlockableFix so it wins the ScavGirl-root conflict. Combined
+  Unbalanced confirmed in-game (weapons + Pack Mule chain + Carry Capacity all on one tree, winning).
+- All four: `retoc verify` + full-mount decode-assert (0 fails, no UnknownPackage).
+
+*Aside:* the AllWeaponsUnlockableFix copy **installed in MO2 is stale** (13-child root, still carries
+the pre-Session-2 `OldMan_RIG01` duplicate); its **dist** is the fixed 11-child version. Re-deploy needed.
+
+### Status
+- [x] In-game smoke test (Session-1 deep graft **fails**; ROOT graft **works**).
+- [x] Diagnose (deep = one-hop; Carry Capacity/Stamina occlusion) + pivot design to ROOT graft.
+- [x] Build + in-game-confirm 4 variants (standalone Bal/Unb, combined Bal/Unb); static + decode verify.
+- [ ] Rewrite README/design-notes to match (deep→ROOT; drop AWU-coexistence claim). *(in progress)*
+- [ ] **UE4SS-Lua "deluxe"** variant — chain onto native rigs + gate, by editing the live tree at
+      runtime (bypasses the one-hop pak limit). Under research.
+- [ ] (optional) Nexus upload.
