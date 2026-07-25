@@ -169,3 +169,62 @@ Findings from the audit:
 - [x] MO2 audit + cross-machine state doc (`ForeverWinterModSetup\docs\MO2-STATE.md`).
 - [ ] **Run the game and capture the `[SCP]` probe log** — the one thing blocking the deluxe variant.
 - [ ] (optional) Nexus upload.
+
+## 2026-07-25 — Session 4: the Carry Capacity bug is the game's, not ours
+
+A Nexus report (2026-07-24, **4ce0f5pades**) said the carry-weight perk upgrades but "the weight
+only increases while you're standing in the hub — when you enter a location it reverts." Chased it
+to ground. **Full write-up: [`docs/carry-capacity.md`](docs/carry-capacity.md).** Summary:
+
+**The perk is broken in the base game.** Reproduced on a fully de-modded install on **BagMan**, who
+has the line natively. Two distinct vanilla bugs:
+1. **Display** — item weights and carried totals render scaled by the capacity modifier, so fill %
+   never moves and the perk looks like a self-cancelling placebo. It isn't; counting items proves
+   capacity really rises.
+2. **Lifecycle** — the GE is dropped on character switch *and* on raid entry, returning only on a
+   full game restart. So it has never worked inside a raid. And it's a **trap**: pack to the boosted
+   ceiling in the hub, load into a location, and you're over-encumbered — a tester dropped an item
+   in-raid and could not pick it back up.
+
+**Our pak was never at fault.** The Session-2 ROOT graft does exactly what it should.
+
+### The closure detour (built, verified, obsolete)
+Before the vanilla repro landed, the leading hypothesis was asset reachability: our container ships
+**one** package whose import table reaches one hop (`Shaman_PackMule_v1`), leaving v2..v4 and all
+four GEs two hops out. Built [`tools/build_closure.sh`](tools/build_closure.sh) — stages the
+borrowed subtree (4 Shaman nodes + 4 BagMan GEs) alongside the ROOT, **9 packages instead of 1**,
+with a hard assert on the staged asset count.
+
+Verified via a hardlink mount of the game paks + our pak (no writes to the install): 76,598 files
+mounted, 24 PackMule assets decoded, **0 failures**, and all 8 repackaged assets — including the
+Blueprint-derived GEs surviving the legacy→zen round trip — decode **identical to vanilla**. ROOT
+binds with 9 children.
+
+**Then a tester reproduced the drop on the closure build itself, with every GE resident.** So
+reachability is dead as cause *and* as mitigation. The script and its verification are kept: the pak
+is game-safe and the technique is sound, it just doesn't fix this. Not shipped, not in `dist/`.
+
+### Corrections to earlier sessions
+- `docs/design-notes.md` claimed the Shaman line was "a character-agnostic owner buff (+5% weight &
+  volume each)". Both halves wrong: the tag is `PlayerSkill.**BagMan**.PackMule.v*` (another
+  character's namespace), and the effect is +0.05 volume / +0.10 weight / +0.10 max-weight capacity.
+  Fixed.
+- Of 143 skill nodes, only 8 borrow another character's namespace — all 8 in Shaman's tree (her
+  PackMule nodes carry BagMan's tags; her SprintingExpert nodes carry ScavGirl's). Cross-tree tag
+  reuse is a base-game pattern, not something our graft invented.
+- Rig capacities are now groundable from data: `BackpackRigDataV2` (rig → `ExtraContainerData` →
+  `DefaultContainerRow`) × `InventoryContainerData` (`WeightCapacity` / `MaxWeightCapacity` /
+  `VolumeCapacity`). `RIGBUILDS_04_Large_MoreContainers_Gundang` sums to exactly **79.2**, matching a
+  tester's Pack Mule screenshot. Dangle-slot capacity isn't parsed yet, so some totals don't
+  reconcile — unresolved, low stakes.
+
+### Status
+- [x] Diagnose the Nexus report → **base-game bug, two of them**; documented in `docs/carry-capacity.md`.
+- [x] Closure build + full-mount verification (obsolete as a fix; retained).
+- [ ] **Page note + player warning** — don't pack past base capacity in the hub until fixed. Affects
+      native BagMan/Shaman players too.
+- [ ] **UE4SS re-applier** — re-apply owned carry GEs on `ClientRestart` (the seam rev2 already
+      hooks). Fixes bug 2 for grafted ScavGirl *and* native BagMan/Shaman. Still blocked on one
+      launch producing the `[SCP]` probe log.
+- [ ] Report both bugs upstream to Fun Dog.
+- [ ] (optional) Nexus upload.

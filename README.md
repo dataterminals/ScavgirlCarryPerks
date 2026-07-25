@@ -13,14 +13,31 @@ by grafting them onto her skill-tree **ROOT** as new branches. Targets build **2
 >   **[Combined-Unbalanced](dist/ScavgirlCarryPerks-Combined-Unbalanced)** — the same carry perks
 >   **bundled with All Weapons Unlockable's ScavGirl weapon grafts**, for players who run *both* mods.
 
+> ### ⚠ Carry Capacity is broken in the base game — don't overpack
+>
+> The **rigs work**. The **Carry Capacity** line (Unbalanced variants) is affected by a bug in the
+> game itself, **not in this mod** — reproduced with zero mods installed, on BagMan, who has the perk
+> natively. The game **drops the effect when you enter a location** (and when you switch characters),
+> restoring it only on a full game restart.
+>
+> **So: do not pack past your base capacity in the hub.** The bonus disappears on load-in and you
+> arrive over-encumbered — items you drop in-raid cannot be picked back up. This applies to native
+> BagMan and Shaman players too.
+>
+> The perk's displayed numbers also lie (item weights render inflated, so the fill bar overstates how
+> full you are). Details, evidence and testing method: **[`docs/carry-capacity.md`](docs/carry-capacity.md)**.
+> A pak cannot fix this; a runtime fix is planned.
+
 ## What it does
 
 Grafts carry skills onto ScavGirl's skill-tree **ROOT** (`SD_Skill_EarlyAccess_ScavGirl_ROOT`) as new
 branches:
 
 - **Pack Mule Rig → Heavy Container Gunrunner Rig** — reuses OldMan's `RIG03 → RIG04` hauler line.
-- **Unbalanced** also adds **Carry Capacity v1 → v4** — Shaman's `PackMule` line, `+5% weight & volume`
-  each (`GE_Skill_BagMan_PackMule_v*`).
+- **Unbalanced** also adds **Carry Capacity v1 → v4** — Shaman's `PackMule` line
+  (`GE_Skill_BagMan_PackMule_v*`): per tier, `+10%` rig weight capacity, `+10%` max weight capacity,
+  `+5%` volume capacity. ⚠ Subject to the base-game bug above — see
+  [`docs/carry-capacity.md`](docs/carry-capacity.md).
 
 Rig/skill effects are **global** unlock tags (`PlayerSkill.Global.Rig.PackMule.AllowUse`, etc.), so
 reusing OldMan's / Shaman's nodes from her tree unlocks the real rigs and grants the real buffs. The

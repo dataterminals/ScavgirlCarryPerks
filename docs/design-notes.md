@@ -11,9 +11,25 @@
 
 Each node's `SkillEffects` is a global `GE_Skill_Global_RIG_*_AllowUse` and its `SkillTag` is a
 global `PlayerSkill.Global.Rig.*` tag. All tags are **global**, so the character namespace in a
-node's *name* is cosmetic — a node bought from any tree grants the same global rig unlock. Shaman's
-`PackMule v1..v4` = "Carry Capacity", effect `GE_Skill_BagMan_PackMule_v*` (+5% weight & volume each),
-a character-agnostic owner buff, chaining v1→v2→v3→v4.
+node's *name* is cosmetic — a node bought from any tree grants the same global rig unlock.
+
+Shaman's `PackMule v1..v4` = "Carry Capacity", chaining v1→v2→v3→v4. Corrected 2026-07-25 — the
+original note here called it "a character-agnostic owner buff (+5% weight & volume each)", which was
+wrong twice over:
+
+- Its `SkillTag` is **`PlayerSkill.BagMan.PackMule.v*`** — another character's namespace, not global.
+  Shaman's nodes are duplicates of BagMan's, carrying BagMan's tags and pointing at BagMan's GEs.
+  (Base-game precedent: Shaman's `SprintingExpert` likewise carries *ScavGirl's* tags. Of 143 skill
+  nodes, only these 8 borrow another character's namespace, and all 8 are in Shaman's tree.)
+- The effect is **not** +5% across the board. `GE_Skill_BagMan_PackMule_v*` is Infinite duration, no
+  tag requirements, and applies three additive modifiers on `FWPlayerAttributeSet_SkillTree`:
+  `RigVolumeCapacityModifier +0.05`, `RigWeightCapacityModifier +0.10`,
+  `RigMaxWeightCapacityModifier +0.10`. All four tiers are identical. All three are capacity-side —
+  confirmed against the attribute set's names in the shipping exe; nothing in that set multiplies
+  item weight.
+
+**The perk is broken in the base game — see [`carry-capacity.md`](carry-capacity.md).** It works, but
+the game drops it on character switch and on raid entry. Not our bug, and not fixable from a pak.
 
 ## How the skill tree lays out (the decisive fact)
 
