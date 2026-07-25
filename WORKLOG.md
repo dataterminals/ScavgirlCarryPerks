@@ -112,7 +112,60 @@ the pre-Session-2 `OldMan_RIG01` duplicate); its **dist** is the fixed 11-child 
 - [x] In-game smoke test (Session-1 deep graft **fails**; ROOT graft **works**).
 - [x] Diagnose (deep = one-hop; Carry Capacity/Stamina occlusion) + pivot design to ROOT graft.
 - [x] Build + in-game-confirm 4 variants (standalone Bal/Unb, combined Bal/Unb); static + decode verify.
-- [ ] Rewrite README/design-notes to match (deep→ROOT; drop AWU-coexistence claim). *(in progress)*
+- [x] Rewrite README/design-notes to match (deep→ROOT; drop AWU-coexistence claim).
 - [ ] **UE4SS-Lua "deluxe"** variant — chain onto native rigs + gate, by editing the live tree at
       runtime (bypasses the one-hop pak limit). Under research.
+- [ ] (optional) Nexus upload.
+
+## 2026-07-25 — Session 3: UE4SS rev2, and the MO2 deployment contract
+
+### UE4SS deluxe — rev2 (`f1781d3`)
+The first in-game run of the runtime graft **resolved RIG04 but not the borrowed nodes** ("not
+resident after LoadAsset"). Root cause was that the two lookups were never the same call: RIG04 came
+back from `StaticFindObject(<full object path>)`, while the borrowed nodes were looked up with
+`FindObject(<class>, <short name>)`. rev2:
+
+- `resolveNode()` walks the **proven** path first (`StaticFindObject` on the full object path), then
+  force-loads by package path, then by full path, and only falls back to `FindObject(class, short)`.
+- Consumes `LoadAsset`'s return value instead of discarding it and re-searching.
+- Splits the old BORROW/ADD pair into **APPEND** (attach-heads grafted onto RIG04, each carrying its
+  full package path) and **CHAIN** (deeper nodes that only need to be resident to render past one hop).
+- `validObj()` guards every UObject touch — `LoadAsset` can hand back a bool or a number.
+- Adds a one-shot `probe()` logging which globals this UE4SS pin exposes and which nodes are already
+  resident, so **one** run separates a load failure from a resolve failure.
+
+**Still not game-verified.** rev2 exists to produce that log. What to read out of `UE4SS.log`: the
+`[SCP] api:` line, `FindAllOf(FWSkillDefinition) -> N resident`, and whether
+`SD_Skill_OldMan_RIG03_AllowUse` reports `grafted … via <method>` or `UNRESOLVED`.
+
+### MO2 deployment contract
+Audited the live MO2 install. The profile-wide state table (which mods, what order, which machine)
+is kept **outside this repo**, in the private setup repo — it holds machine names and absolute
+paths. What belongs here is this mod's slice:
+
+| MO2 mod | Source of truth | Enabled | Notes |
+|---|---|:--:|---|
+| `ScavGirlCarryPerks + AWU - Unbalanced` | `dist\ScavgirlCarryPerks-Combined-Unbalanced\` | ✔ | Must sit **above** `AllWeaponsUnlockableFix` in `modlist.txt` (first line = highest priority) — both override the ScavGirl ROOT. |
+| `ScavGirlCarryPerks + AWU - Balanced` | `dist\ScavgirlCarryPerks-Combined-Balanced\` | | same ordering rule |
+| `ScavGirlCarryPerks - Unbalanced` | `dist\ScavgirlCarryPerks-Unbalanced\` | | standalone; conflicts with AWU |
+| `ScavGirlCarryPerks - Balanced` | `dist\ScavgirlCarryPerks-Balanced\` | | standalone; conflicts with AWU |
+| `ScavGirlCarryPerks - UE4SS deluxe` | `mods\ScavgirlCarryPerks-UE4SS\` | | Root Builder → `…\Binaries\Win64\ue4ss\Mods\ScavgirlCarryPerks\` |
+
+**Exactly one variant enabled at a time** — standalone / Combined / UE4SS deluxe are alternatives,
+not layers (deluxe + any pak ⇒ duplicate Pack Mule).
+
+Findings from the audit:
+- All 4 pak variants in MO2 are **hash-identical to `dist/`**.
+- The deployed UE4SS `main.lua` was still **rev1** — updated to rev2. Worth internalising: the repo
+  moving forward does *not* move the MO2 copy, and a stale deploy costs a full test cycle because you
+  diagnose the log of code you already replaced.
+- The `AllWeaponsUnlockableFix` install is **not stale** after all — its 3 files are byte-identical to
+  the AWU repo's `dist/`. The Session-2 "stale 13-child root in MO2" aside was wrong; what actually
+  lingered was an orphan `AllSkills_P.ucas` (no `.pak`/`.utoc` partner, so it never mounted) left by
+  AWU's `AllSkills_P` → `AllWeaponsUnlockable_P` rename. Moved to `_attic\`.
+
+### Status
+- [x] UE4SS rev2 written + deployed to MO2 (rev1 → rev2).
+- [x] MO2 audit + cross-machine state doc (`ForeverWinterModSetup\docs\MO2-STATE.md`).
+- [ ] **Run the game and capture the `[SCP]` probe log** — the one thing blocking the deluxe variant.
 - [ ] (optional) Nexus upload.
