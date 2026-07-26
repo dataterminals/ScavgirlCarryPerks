@@ -3,6 +3,13 @@
 **Status: diagnosed 2026-07-25, not fixed. Not caused by this mod.** Reproduced on a fully
 de-modded install, on BagMan, who has the perk natively.
 
+**Prior art:** reported on the game's own Steam forum on **2025-10-12** — nine months before this
+mod existed — by *Shaman* players on the native perk, with the same symptoms: [“Carry Capacity
+Skill not working at all? [BUG]”](https://steamcommunity.com/app/2828860/discussions/0/598540359040066321/)
+(menu shows increased capacity, Ready Room / in-game doesn't; "none of my rig parts are full but
+still I can't carry more than 67kgs"; "Burden at 100%, dropped some stimpacks... still at 100%").
+No developer response in the thread.
+
 This mod's Unbalanced variants graft Shaman's "Carry Capacity" line onto ScavGirl. Nexus reports
 said it didn't work. Three sessions were spent looking for the defect in our pak. There isn't one —
 the perk is broken upstream, for everyone who buys it.
