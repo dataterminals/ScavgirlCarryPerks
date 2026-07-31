@@ -306,3 +306,28 @@ the real test.
 - [ ] **In-game test on 24479102** — static verification is not play. Not urgent: all 5 variants
       are disabled in MO2 and the mod is unreleased.
 - [ ] Everything else from Session 4 (page warning, UE4SS re-applier, upstream report) is unchanged.
+
+### Addendum, same day: the "SCP needs an update for the newest AWU" reports
+
+Community reports said SCP "may need an update to work with the newest version of AWU". Traced.
+**The defect was in AWU, not here:** its patch-rebase rebuild resurrected the two carry grafts its
+own Session 2 had removed from ScavGirl's root (`SD_Skill_Shaman_PackMule_v1` +
+`SD_Skill_OldMan_RIG01_AllowUse` — the upstream #110 slip), because that fix lived in the built
+artifact while `build_fix.sh` re-pulled roots from upstream. Fixed on their side same day
+(`AllWeaponsUnlockableFix` `d12007d`): stripped in the build, graft sets asserted per root.
+
+What that means for this repo:
+
+- **No SCP rebuild needed, still.** The morning verification stands. SCP-Combined's 4 weapon
+  grafts are identical to both AWU variants' ScavGirl weapon set, so Combined remains
+  design-compatible with AWU regular *and* AWU Trees.
+- With the regressed AWU, anyone running AWU + SCP-Combined had two mods fighting over her ROOT,
+  one carrying the buggy wholesale carry chain (duplicate "Equip Runner" included) — a plausible
+  source of the reports regardless of which pak won the collision.
+- **Open, launch-gated: who wins the ScavGirl-ROOT collision in-game.** Both paks override the
+  same FPackageId. If AWU wins, SCP-Combined contributes nothing (no carry branch — "SCP not
+  working" verbatim); if SCP wins, both mods' features render. A decoder-mount experiment produced
+  an order that contradicts the game's believed later-alphabetical rule, so the decoder is **not**
+  a model of the game here. Launch checklist: enable AWU regular + SCP-Combined-Balanced, open
+  ScavGirl's tree, look for the RIG03 branch (SCP won) vs no carry branch (AWU won), and confirm
+  no duplicate "Equip Runner" either way now that AWU is fixed.
