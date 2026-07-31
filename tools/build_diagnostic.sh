@@ -14,11 +14,11 @@
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'   # stop Git-Bash mangling the /Game/... args
 
-REPO="D:/Github Repositories/ScavgirlCarryPerks"
-GAME_PAKS="D:/SteamLibrary/steamapps/common/The Forever Winter/Windows/ForeverWinter/Content/Paks"
+REPO="${REPO:-H:/Github Repositories/ScavgirlCarryPerks}"
+GAME_PAKS="${GAME_PAKS:-H:/SteamLibrary/steamapps/common/The Forever Winter/Windows/ForeverWinter/Content/Paks}"
 AES="0x84B2244BE0AF90C22976D739FA0665569219F4CEA119CEA37C81F2D9ABEE4795"
-RETOC="D:/Github Repositories/HeavyRifleRebalanceFix/tools/retoc/retoc.exe"
-USMAP="D:/Github Repositories/forever-winter-datamine/datamine/mappings/ForeverWinter-5.4.2.usmap"
+RETOC="${RETOC:-H:/Github Repositories/AllWeaponsUnlockableFix/tools/retoc/retoc.exe}"
+USMAP="${USMAP:-H:/Github Repositories/forever-winter-datamine/datamine/mappings/ForeverWinter-5.4.2.usmap}"
 SPDLL="$REPO/tools/skillpatch/bin/Release/net8.0/skillpatch.dll"
 
 RIG_REL="ForeverWinter/Content/FW/Player/Skills/ActiveCharacters/ScavGirl/SkillData/Rigs"

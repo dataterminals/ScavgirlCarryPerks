@@ -2,9 +2,13 @@
 
 A small, standalone mod for *The Forever Winter* that gives **ScavGirl** the big hauler rigs
 (**Pack Mule → Heavy Container Gunrunner**) and, optionally, Shaman's **Carry Capacity** weight line —
-by grafting them onto her skill-tree **ROOT** as new branches. Targets build **24097213 (0.9.3.9.2)**.
+by grafting them onto her skill-tree **ROOT** as new branches. Built for **24097213 (0.9.3.9.2)**;
+**re-verified against build 24479102** (2026-07-31) with no rebuild required.
 
-> **Status:** built and **confirmed in-game** (2026-07-23, live 24097213). Four variants ship in
+> **Status:** built and **confirmed in-game** (2026-07-23, live 24097213). **Survives build
+> 24479102 unchanged** — all four variants re-checked against the live game: 0 dangling references
+> and 0 native skills dropped. Run `bash tools/verify_build.sh` to reproduce. Not yet re-tested
+> in-game on 24479102. Four variants ship in
 > [`dist/`](dist) — install **exactly one**:
 > - **[Balanced](dist/ScavgirlCarryPerks-Balanced)** — Pack Mule + Heavy Container Gunrunner rigs.
 > - **[Unbalanced](dist/ScavgirlCarryPerks-Unbalanced)** — the rigs **+** Shaman's Carry Capacity line

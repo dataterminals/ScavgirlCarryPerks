@@ -228,3 +228,81 @@ is game-safe and the technique is sound, it just doesn't fix this. Not shipped, 
       launch producing the `[SCP]` probe log.
 - [ ] Report both bugs upstream to Fun Dog.
 - [ ] (optional) Nexus upload.
+
+## 2026-07-31 — Session 5: patch 24479102 verification (no rebuild needed)
+
+Checked all four shipped variants against live build `24479102`. **Nothing is broken; nothing was
+rebuilt.** This entry exists so the next patch does not re-derive the reasoning.
+
+### Override surface is one asset
+
+`retoc list` on each pak: every variant ships **exactly one package**, all sharing package ID
+`e2129fe5f6accc68` = `SD_Skill_EarlyAccess_ScavGirl_ROOT`. The Combined variants do not ship a
+second asset — AWU's ScavGirl weapon grafts are merged into the same ROOT. Notably **no
+`WeaponsDetailsData` override**, which is why this mod is structurally immune to the stale
+`DataAsset` pointer break that took out `AllWeaponsUnlockableFix` on this same patch.
+
+### Two exposures, both checked
+
+This is a whole-asset ROOT override that *references* nodes in other characters' packages, so a
+patch can break it two ways:
+
+1. **A referenced node moves** → the graft dangles and the branch stops rendering.
+2. **The devs add a native node to her ROOT** → our frozen override silently reverts it.
+
+Both now checked by `tools/verify_build.sh`, against a filelist regenerated from the live game
+each run. Results:
+
+| Variant | refs checked | dangling | base children | shipped | native dropped |
+|---|---|---|---|---|---|
+| Balanced | 9 | **0** | 7 | 8 (+1) | **0** |
+| Unbalanced | 10 | **0** | 7 | 9 (+2) | **0** |
+| Combined-Balanced | 13 | **0** | 7 | 12 (+5) | **0** |
+| Combined-Unbalanced | 14 | **0** | 7 | 13 (+6) | **0** |
+
+Each variant adds exactly its designed grafts and drops nothing.
+
+### The near-miss worth recording: `OldMan` -> `Oldman`
+
+Build 24479102 renamed the directory `ActiveCharacters/OldMan/` to `ActiveCharacters/Oldman/` —
+all 27 assets, one of the ~924 case-only renames in this patch. Our paks have `OldMan` (capital M)
+baked into `SD_Skill_OldMan_RIG03_AllowUse`'s reference, built pre-patch.
+
+It resolves anyway, and this was **measured, not assumed**: `verify_softrefs.py` lowercases both
+sides, so its pass alone would only have proved the tool ignores case. The decisive evidence is
+that decoding each pak in a full game mount produced **0 null `ChildSkills` and 0
+`/Engine/UnknownPackage.UnknownExport`** — the documented signature of a failed import (see
+`AllWeaponsUnlockableFix/WORKLOG.md`, the Trees session). The graft binds. Consistent with UE5
+hashing `FPackageId` from the lowercased package name.
+
+Do not "fix" the casing in the build scripts. It is not broken, and the reference is regenerated
+from the live base on any rebuild anyway.
+
+### Tooling added
+
+- `tools/verify_softrefs.py` — ported from `AllWeaponsUnlockableFix` (mod-agnostic by design).
+- `tools/verify_build.sh` — runs both checks over all four variants. The reversion check is new
+  code, so it was **negative-tested**: fed a dump with one native child deliberately removed, it
+  reports the exact dropped path and exits 1. Every branch has fired, not just the passing one.
+
+### Build scripts were dead on this machine
+
+All six `build_*.sh` hardcoded `D:/` paths — written on the other client. `D:` exists here but
+holds neither the repo nor the game, so **every build script failed instantly**. Nobody noticed
+because this mod did not need a rebuild. It would have been discovered mid-emergency on the first
+patch that did.
+
+Rewritten as `${VAR:-H:/...}` so they are env-overridable and default to paths that resolve here.
+`RETOC` now defaults to `AllWeaponsUnlockableFix/tools/retoc/retoc.exe` (0.1.5) because the
+previously-referenced `HeavyRifleRebalanceFix/tools/retoc/` copy is not present on this machine.
+All six pass `bash -n` and all five default paths resolve — but **no full build was re-run**, since
+rebuilding would overwrite verified `dist/` artifacts for no benefit. The next actual rebuild is
+the real test.
+
+### Status
+- [x] Verify all four variants against 24479102 — clean, no rebuild needed.
+- [x] Port `verify_softrefs.py`; add `verify_build.sh` with a negative-tested reversion check.
+- [x] Un-break the build scripts (D: -> H:, env-overridable).
+- [ ] **In-game test on 24479102** — static verification is not play. Not urgent: all 5 variants
+      are disabled in MO2 and the mod is unreleased.
+- [ ] Everything else from Session 4 (page warning, UE4SS re-applier, upstream report) is unchanged.
