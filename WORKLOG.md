@@ -331,3 +331,25 @@ What that means for this repo:
   a model of the game here. Launch checklist: enable AWU regular + SCP-Combined-Balanced, open
   ScavGirl's tree, look for the RIG03 branch (SCP won) vs no carry branch (AWU won), and confirm
   no duplicate "Equip Runner" either way now that AWU is fixed.
+
+### Correction, minutes later: SCP **is** on Nexus
+
+Sylvia confirms SCP was uploaded — the "[ ] (optional) Nexus upload" box above was stale, and this
+log misled the interop analysis. Two consequences:
+
+1. **The AWU carry-graft regression cannot be what the reporters are hitting.** That build never
+   left this machine (caught pre-upload, MO2-only, profile-disabled). The previous addendum
+   over-attributed; struck.
+2. The reporters are running **Nexus AWU (pre-patch files) + Nexus SCP** on game build 24479102.
+   Honest candidate causes, in likelihood order:
+   - **The base-game Carry Capacity bug** (documented in `docs/carry-capacity.md`: the effect is
+     dropped on location entry, reproduced modless on native BagMan). To a user this reads exactly
+     as "the mod stopped working" — and the page warning about it is still an open TODO above. If
+     the reporters run Unbalanced / Combined-Unbalanced, this is the prime suspect.
+   - **The ScavGirl-ROOT collision** with AWU, if AWU's pak wins mount order on their setup — the
+     carry branch would simply not render. Launch-gated to resolve; still open.
+   - **Pre-patch AWU's broken table** (dead DataAsset pointers → customization UI broken) making
+     the whole combo look broken, with SCP blamed by association.
+
+Needed to close this out: the actual report wording + which SCP variant the reporters run, and the
+SCP / AWU Nexus page numbers — none of which are recorded anywhere in these repos.
