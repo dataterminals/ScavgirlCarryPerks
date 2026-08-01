@@ -16,9 +16,21 @@ failure mode of a pak mod after a patch: the mod pins a name, the devs rename th
 override silently points at nothing. This module checks the whole class at once, on any dump, for
 any mod -- so it does not need to be re-derived per mod or per field.
 
-    python tools/verify_softrefs.py <dump-dir> <filelist.txt> [--ignore SUBSTR ...]
+    python tools/verify_softrefs.py <dump-dir> <filelist.txt> [--ignore SUBSTR ...] [--allow-empty]
 
-Exits non-zero if anything dangles. Importable as `check_dump()` too.
+Exit codes: 0 clean · 1 dangling references found · 2 the check did not run.
+
+WHY EXIT 2 EXISTS (added 2026-08-01)
+------------------------------------
+This script used to print "OK 0 dangling" when it had scanned *nothing at all* -- an empty
+dump dir, or a decoder invocation that silently failed, both produced a confident pass. That
+happened for real: a stale decoder binary did not recognise the `dumptree` mode, wrote no
+dumps, and this script green-lit two paks it had never looked at.
+
+A verifier that passes on an empty input is worse than no verifier, because it launders a
+non-result into a result. So an empty scan is now a distinct, loud failure. Pass
+`--allow-empty` only for a pak that genuinely holds no object references (a texture-only
+mod, say), and pass it deliberately.
 """
 import json
 import os
@@ -85,9 +97,13 @@ def _walk(node, out, trail=""):
 
 
 def check_dump(dump_dir, filelist, ignore=()):
-    """-> (checked_count, [(file, json-path, reference)]) for references that do not resolve."""
+    """-> (scanned_count, checked_count, [(file, json-path, reference)]) that do not resolve.
+
+    `scanned_count` counts JSON documents actually parsed, not files found -- a directory full
+    of truncated dumps must not read as a successful scan.
+    """
     paths, names = load_filelist(filelist)
-    dangling, checked = [], 0
+    dangling, checked, scanned = [], 0, 0
 
     files = []
     for root, _dirs, fnames in os.walk(dump_dir):
@@ -99,6 +115,7 @@ def check_dump(dump_dir, filelist, ignore=()):
                 doc = json.load(fh)
         except (OSError, ValueError):
             continue
+        scanned += 1
         refs = []
         _walk(doc, refs)
         for where, ref in refs:
@@ -116,7 +133,7 @@ def check_dump(dump_dir, filelist, ignore=()):
             if os.path.basename(pkg) in names:
                 continue          # basename match -- asset moved but still present
             dangling.append((os.path.basename(f), where, ref))
-    return checked, dangling
+    return scanned, checked, dangling
 
 
 def main(argv):
@@ -124,11 +141,37 @@ def main(argv):
         print(__doc__)
         return 2
     dump_dir, filelist = argv[1], argv[2]
+    allow_empty = "--allow-empty" in argv[3:]
     ignore = [a for a in argv[3:] if not a.startswith("--")]
 
-    checked, dangling = check_dump(dump_dir, filelist, ignore)
     print(f"\n=== soft-object references ===")
-    print(f"  checked {checked} reference(s) across {dump_dir}")
+
+    if not os.path.isdir(dump_dir):
+        print(f"  FAIL the dump directory does not exist: {dump_dir}")
+        print("  The check did not run. Nothing here says the pak is good.")
+        return 2
+
+    if not os.path.isfile(filelist):
+        print(f"  FAIL the filelist does not exist: {filelist}")
+        print("  The check did not run. Nothing here says the pak is good.")
+        return 2
+
+    scanned, checked, dangling = check_dump(dump_dir, filelist, ignore)
+    print(f"  scanned {scanned} dump(s), checked {checked} reference(s) across {dump_dir}")
+
+    if scanned == 0:
+        print("  FAIL no JSON dumps were parsed under that directory.")
+        print("  The decoder wrote nothing, or wrote nothing readable. This is NOT a pass --")
+        print("  the pak was never examined. Check the decoder invocation and its mode name.")
+        return 2
+
+    if checked == 0 and not allow_empty:
+        print(f"  FAIL parsed {scanned} dump(s) but found 0 object references in them.")
+        print("  For a pak that overrides tables or skill trees this means the dumps are not")
+        print("  the ones you meant to check. Re-run with --allow-empty only if this mod")
+        print("  genuinely ships no object references (a texture-only pak, for instance).")
+        return 2
+
     if not dangling:
         print("  OK   0 dangling references - every reference resolves in the live build")
         return 0
